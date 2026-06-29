@@ -40,6 +40,7 @@ Panes:
 | Swap panes | `prefix+shift+h/j/k/l` |
 | Resize mode | `prefix+r` |
 | Copy mode | `prefix+[` |
+| Link hints | `prefix+f` |
 
 Tabs:
 
@@ -65,6 +66,8 @@ The full keymap and the binding syntax live in the [keybinding reference](/docs/
 ## Copy mode
 
 Press `prefix+[` to enter copy mode for the focused pane. Use `h/j/k/l`, `w/b/e`, and `{`/`}` to move, `v` or Space to start a selection, `y` or Enter to copy it, and `q` or Esc to leave without copying. Mouse drag-select copies without entering copy mode at all.
+
+Press `prefix+f` for link hints. Every `http`/`https` URL visible in the focused pane gets a short label; type a label to copy that URL to the clipboard. Backspace clears typed characters and Esc cancels. This is faster than scrolling to a URL and selecting it by hand when a pane is full of links.
 
 ## Change anything
 

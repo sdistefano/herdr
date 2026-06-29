@@ -96,6 +96,35 @@ pub(super) fn render_copy_mode_overlay(app: &AppState, frame: &mut Frame, area: 
     render_bottom_bar(frame, overlay_area, line, app.palette.panel_bg);
 }
 
+pub(super) fn render_link_hint_overlay(app: &AppState, frame: &mut Frame, area: Rect) {
+    let key = Style::default()
+        .fg(app.palette.accent)
+        .add_modifier(Modifier::BOLD);
+    let dim = Style::default().fg(app.palette.overlay0);
+    let mode_style = Style::default()
+        .fg(panel_contrast_fg(&app.palette))
+        .bg(app.palette.accent)
+        .add_modifier(Modifier::BOLD);
+
+    let count = app.link_hint.as_ref().map_or(0, |state| state.hints.len());
+    let line = Line::from(vec![
+        Span::styled(" LINKS ", mode_style),
+        Span::raw(" "),
+        Span::styled(format!("{count}"), key),
+        Span::styled(" found  ", dim),
+        Span::styled("type label", key),
+        Span::styled(" copy url  ", dim),
+        Span::styled("backspace", key),
+        Span::styled(" undo  ", dim),
+        Span::styled("esc", key),
+        Span::styled(" cancel", dim),
+    ]);
+
+    let overlay_y = area.y + area.height.saturating_sub(1);
+    let overlay_area = Rect::new(area.x, overlay_y, area.width, 1);
+    render_bottom_bar(frame, overlay_area, line, app.palette.panel_bg);
+}
+
 pub(super) fn render_navigate_overlay(app: &AppState, frame: &mut Frame, area: Rect) {
     let key = Style::default()
         .fg(app.palette.accent)

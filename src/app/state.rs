@@ -752,6 +752,7 @@ pub enum Mode {
     Navigate,
     Prefix,
     Copy,
+    LinkHint,
     Terminal,
     RenameWorkspace,
     RenameTab,
@@ -830,6 +831,33 @@ pub(crate) struct CopyModeState {
 pub(crate) enum CopyModeSelection {
     Character,
     Linewise { anchor_row: u32 },
+}
+
+/// Active "link hints" overlay state (tmux-thumbs style). Holds the labelled
+/// URL targets currently drawn over a pane and the label characters typed so
+/// far. This is pure TUI presentation state: it lives only in the client/TUI
+/// layer next to [`CopyModeState`] and never crosses the runtime protocol.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct LinkHintState {
+    /// Pane the hints are drawn over. There is at most one active session.
+    pub pane_id: PaneId,
+    /// Labelled targets, ordered top-to-bottom, left-to-right.
+    pub hints: Vec<LinkHint>,
+    /// Label characters typed so far, narrowing the visible matches.
+    pub typed: String,
+}
+
+/// A single labelled URL target in the link-hints overlay.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct LinkHint {
+    /// The hint label the user types to copy this URL (e.g. `"a"`, `"sd"`).
+    pub label: String,
+    /// The URL copied to the clipboard when the label is matched.
+    pub url: String,
+    /// Pane-relative viewport row where the label is drawn.
+    pub row: u16,
+    /// Pane-relative start column where the label is drawn.
+    pub col: u16,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -1313,6 +1341,7 @@ pub struct AppState {
     pub keybind_help: KeybindHelpState,
     pub navigator: NavigatorState,
     pub copy_mode: Option<CopyModeState>,
+    pub(crate) link_hint: Option<LinkHintState>,
     pub workspace_scroll: usize,
     pub agent_panel_scroll: usize,
     pub tab_scroll: usize,
@@ -1662,6 +1691,7 @@ impl AppState {
             keybind_help: KeybindHelpState { scroll: 0 },
             navigator: NavigatorState::default(),
             copy_mode: None,
+            link_hint: None,
             workspace_scroll: 0,
             agent_panel_scroll: 0,
             tab_scroll: 0,
@@ -1840,6 +1870,10 @@ impl AppState {
                 "empty app state must not keep copy mode"
             );
             assert!(
+                self.link_hint.is_none(),
+                "empty app state must not keep link hints"
+            );
+            assert!(
                 self.rename_pane_target.is_none(),
                 "empty app state must not keep rename pane target"
             );
@@ -2000,6 +2034,9 @@ impl AppState {
         }
         if let Some(copy_mode) = &self.copy_mode {
             assert_live_pane(copy_mode.pane_id, "copy mode");
+        }
+        if let Some(link_hint) = &self.link_hint {
+            assert_live_pane(link_hint.pane_id, "link hints");
         }
         if let Some(pane_id) = self.rename_pane_target {
             assert_live_pane(pane_id, "rename pane target");

@@ -2077,6 +2077,57 @@ pub(crate) fn url_at_column(row: &str, col: u16) -> Option<&str> {
     safe_web_url(row.get(start_byte..end_byte)?)
 }
 
+/// Finds every plain-text `http(s)` URL in a single visible row.
+///
+/// Returns each match as its starting display column (wide-character aware) and
+/// the trimmed URL string, ordered left-to-right. This is the row scanner used
+/// to label URLs in link-hints mode; it reuses the same span detection and
+/// trailing-punctuation trimming as the double-click / mouse URL helpers so
+/// hint targets and click targets stay consistent.
+pub(crate) fn urls_in_row(row: &str) -> Vec<(u16, String)> {
+    let cells = text_cells(row);
+    all_url_spans(&cells)
+        .into_iter()
+        .filter_map(|span| {
+            let (start_col, _end_col) = span.columns(&cells);
+            let start_byte = byte_index_for_cell(row, span.start);
+            let end_byte = byte_index_after_cell(row, span.end);
+            let url = safe_web_url(row.get(start_byte..end_byte)?)?;
+            Some((start_col, url.to_owned()))
+        })
+        .collect()
+}
+
+/// Collects every URL cell-span in a row.
+///
+/// Mirrors [`url_span_at_column`] but, instead of resolving the span under one
+/// column, walks the whole row and yields all non-overlapping spans. Scanning
+/// resumes after each accepted span so adjacent URLs are reported separately.
+fn all_url_spans(cells: &[TextCell]) -> Vec<CellSpan> {
+    let mut spans = Vec::new();
+    let mut start = 0;
+    while start < cells.len() {
+        if starts_with_chars(&cells[start..], "http://")
+            || starts_with_chars(&cells[start..], "https://")
+        {
+            let mut end = start;
+            while end + 1 < cells.len() && !cells[end + 1].ch.is_whitespace() {
+                end += 1;
+            }
+            match trim_url_edges(cells, CellSpan { start, end }) {
+                Some(span) => {
+                    start = span.end + 1;
+                    spans.push(span);
+                }
+                None => start = end + 1,
+            }
+        } else {
+            start += 1;
+        }
+    }
+    spans
+}
+
 fn token_span_at_column(cells: &[TextCell], clicked_idx: usize) -> Option<CellSpan> {
     if is_word_separator(cells[clicked_idx].ch) {
         return None;

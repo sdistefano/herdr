@@ -346,6 +346,7 @@ pub(super) fn render_panes(
                 app.host_terminal_theme,
             );
             render_copy_mode_cursor(app, frame, info);
+            render_link_hints(app, frame, info);
         }
     }
 
@@ -622,6 +623,71 @@ fn render_copy_mode_cursor(app: &AppState, frame: &mut Frame, info: &PaneInfo) {
             .bg(app.palette.accent)
             .add_modifier(Modifier::BOLD),
     );
+}
+
+/// Draws the link-hints overlay: dims the target pane and stamps a label chip
+/// over each matching URL. The already-typed prefix of each label is shown
+/// dimmed so partial input reads as progress toward a match.
+fn render_link_hints(app: &AppState, frame: &mut Frame, info: &PaneInfo) {
+    if app.mode != Mode::LinkHint {
+        return;
+    }
+    let Some(state) = app.link_hint.as_ref() else {
+        return;
+    };
+    if state.pane_id != info.id {
+        return;
+    }
+    let inner = info.inner_rect;
+    if inner.width == 0 || inner.height == 0 {
+        return;
+    }
+
+    // Dim the pane so the bright label chips stand out against its content.
+    {
+        let buf = frame.buffer_mut();
+        for y in inner.y..inner.y + inner.height {
+            for x in inner.x..inner.x + inner.width {
+                let cell = &mut buf[(x, y)];
+                cell.set_style(cell.style().add_modifier(Modifier::DIM));
+            }
+        }
+    }
+
+    let typed_len = state.typed.chars().count();
+    let pending_style = Style::reset()
+        .fg(panel_contrast_fg(&app.palette))
+        .bg(app.palette.accent)
+        .add_modifier(Modifier::BOLD);
+    let typed_style = Style::reset()
+        .fg(app.palette.overlay0)
+        .bg(app.palette.accent);
+
+    let buf = frame.buffer_mut();
+    for hint in &state.hints {
+        if !hint.label.starts_with(state.typed.as_str()) {
+            continue;
+        }
+        if hint.row >= inner.height || hint.col >= inner.width {
+            continue;
+        }
+        let y = inner.y + hint.row;
+        let row_end = inner.x + inner.width;
+        let base_x = inner.x + hint.col;
+        for (index, ch) in hint.label.chars().enumerate() {
+            let x = base_x + index as u16;
+            if x >= row_end {
+                break;
+            }
+            let cell = &mut buf[(x, y)];
+            cell.set_char(ch);
+            cell.set_style(if index < typed_len {
+                typed_style
+            } else {
+                pending_style
+            });
+        }
+    }
 }
 
 fn render_selection_highlight(
